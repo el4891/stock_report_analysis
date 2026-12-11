@@ -40,4 +40,4 @@ class GetData:
             elif key in self.__income.columns:
                 return self.__income[key][str(year) + '-12-31']
         except Exception as e:
-            return '0'
+            return str('0')

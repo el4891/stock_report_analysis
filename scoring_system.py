@@ -3,7 +3,7 @@ import os
 
 from datetime import datetime
 import pandas as pd
-import tushare as ts
+import ak_fetcher
 from stock_analysis.stock_sum import stock_sum
 
 out_folder = os.path.dirname(os.path.abspath(__file__)) + '/out'
@@ -124,7 +124,7 @@ def filter_stock_by_cwbb(year):
     # 获取当前股票价格
     price_path = os.path.join(out_folder, '股票价格%s.csv' % (today))
     if not os.path.exists(price_path):
-        ts.get_today_all().set_index('code').to_csv(price_path, encoding="utf-8")
+        ak_fetcher.get_today_price().set_index('code').to_csv(price_path, encoding="utf-8")
 
     current_price = pd.read_csv(price_path, encoding="utf-8", index_col=0)
     current_price = current_price[['trade']]
@@ -135,6 +135,9 @@ def filter_stock_by_cwbb(year):
     # 因为这里的平均利润单位是万元，而总股本单位是亿，价格单位是元
     gplb['平均市盈率'] = gplb['总股本'] * gplb['价格'] * 10000 / gplb['平均利润(万元)']
     gplb['平均股息率'] = gplb['总股本'] * gplb['价格'] * 10000 / gplb['平均股息(万元)']
+    # 市盈率 = 当前市值 / 最新报告期净利润（等价于 当前价 / 每股收益；亏损记为空）
+    gplb['市盈率'] = gplb['总股本'] * gplb['价格'] * 10000 / gplb['净利润(万元)' + str(year)].replace(0, float('nan'))
+    gplb.loc[gplb['净利润(万元)' + str(year)] <= 1, '市盈率'] = float('nan')
     gplb = gplb[gplb['平均市盈率'] > 0]
     gplb = gplb[gplb['平均股息率'] > 0]
 
@@ -182,6 +185,10 @@ def filter_stock_by_cwbb(year):
 
 def filter_stock_by_average_pe(src_path, min, max):
     data = pd.read_csv(src_path, index_col=0, encoding='utf-8')
+
+    # 市净率 = 价格 / 每股净资产
+    if '每股净资' in data.columns:
+        data['市净率'] = data['价格'] / data['每股净资'].replace(0, float('nan'))
 
     data = data[
         ['名字', '价格', '行业', '地区', '总股本', '总资产(万)', '市净率', '每股平均利润', '平均市盈率', '平均股息率', '平均利润率', '利润同比(%)', '毛利率(%)', '净利润率(%)', '平均利润(万元)', '净利润增长率(%)'+ str(calcu_end_year - 2), '净利润增长率(%)'+ str(calcu_end_year - 1), '净利润增长率(%)'+ str(calcu_end_year)]]

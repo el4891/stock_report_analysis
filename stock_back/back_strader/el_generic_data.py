@@ -3,7 +3,10 @@ import pandas
 import datetime
 import os
 
+
 def get_data(csv):
+    # akshare fund_etf_hist_em 中文列序：
+    # 列0=index, 列1=日期, 列2=开盘, 列3=收盘, 列4=最高, 列5=最低, 列6=成交量
     data = backtrader.feeds.GenericCSVData(
         dataname=csv,
         fromdate=datetime.datetime(2018, 1, 1),
@@ -14,10 +17,10 @@ def get_data(csv):
         dtformat=('%Y-%m-%d'),
 
         datetime=1,
-        high=3,
-        low=5,
         open=2,
-        close=4,
+        close=3,
+        high=4,
+        low=5,
         volume=6,
         openinterest=-1
     )
@@ -31,8 +34,8 @@ def generic_data(stock_code):
 
     dest = bt_data_path.format(stock_code)
 
+    # akshare 返回时间升序，无需反转
     df = pandas.read_csv(hist_data_path.format(stock_code), encoding="utf8")
-    df = df.iloc[::-1]
 
     if not os.path.exists(dest):
         df.to_csv(dest)
@@ -46,8 +49,8 @@ def generic_week_data(stock_code):
 
     dest = bt_data_path.format(stock_code)
 
+    # akshare 返回时间升序，无需反转
     df = pandas.read_csv(hist_data_path.format(stock_code), encoding="utf8")
-    df = df.iloc[::-1]
 
     if not os.path.exists(dest):
         df.to_csv(dest)

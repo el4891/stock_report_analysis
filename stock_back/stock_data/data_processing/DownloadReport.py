@@ -1,7 +1,10 @@
 import os
-import urllib
-import time
-import urllib.request
+import sys
+
+# 定位项目根目录，便于 import 根目录下的 ak_fetcher
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+import ak_fetcher
 
 
 class DownloadReport:
@@ -12,32 +15,7 @@ class DownloadReport:
         """
         self.__floder = path
 
-    @staticmethod
-    def __create_folder_if_need(path):
-        if not os.path.exists(path):  # 如果该文件夹不存在，创建文件夹
-            os.makedirs(path)
-        elif not os.path.isdir(path):
-            os.makedirs(path)
-
-    @staticmethod
-    def __download_if_need(code, url, folder):
-        path = os.path.join(folder, code + '.csv')
-        if not os.path.exists(path):
-            urllib.request.urlretrieve(url, path)
-            time.sleep(1.5)  # 间隔一段时间，防止服务器关闭连接
-
     def download_report(self, code):
-        url = 'http://quotes.money.163.com/service/zcfzb_%s.html?type=report' % code
-        path = os.path.join(self.__floder, 'balance')
-        self.__create_folder_if_need(path)
-        self.__download_if_need(code, url, path)
-
-        url = 'http://quotes.money.163.com/service/lrb_%s.html?type=report' % code
-        path = os.path.join(self.__floder, 'income')
-        self.__create_folder_if_need(path)
-        self.__download_if_need(code, url, path)
-
-        url = 'http://quotes.money.163.com/service/xjllb_%s.html?type=report' % code
-        path = os.path.join(self.__floder, 'cash_flow')
-        self.__create_folder_if_need(path)
-        self.__download_if_need(code, url, path)
+        # 下载三张报表（资产负债表/利润表/现金流量表）到 balance/income/cash_flow 子目录
+        # 三张均已存在时自动跳过
+        ak_fetcher.download_finance_reports(code, self.__floder, 'balance', 'income', 'cash_flow')

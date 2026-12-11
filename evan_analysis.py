@@ -2,7 +2,7 @@ import os
 
 from datetime import datetime
 import pandas as pd
-import tushare as ts
+import ak_fetcher
 from stock_analysis.stock_sum import stock_sum
 
 out_folder = os.path.dirname(os.path.abspath(__file__)) + '/out'
@@ -60,17 +60,23 @@ def filter_stock_by_average_pe(src_path, min, max):
     # 获取当前股票价格
     price_path = os.path.join(out_folder, '股票价格%s.csv' % (today))
     if not os.path.exists(price_path):
-        ts.get_today_all().set_index('code').to_csv(price_path, encoding="utf-8")
+        ak_fetcher.get_today_price().set_index('code').to_csv(price_path, encoding="utf-8")
 
     current_price = pd.read_csv(price_path, encoding="utf-8", index_col=0)
     current_price = current_price[['trade']]
     current_price.columns = ['价格']
     gplb = gplb[
-        ['名字', '行业', '地区', '流通股本', '总股本', '总资产(万)', '市净率', '利润同比(%)', '毛利率(%)', '净利润率(%)', '平均利润(万元)']]
+        ['名字', '行业', '地区', '流通股本', '总股本', '总资产(万)', '市净率', '每股净资', '利润同比(%)', '毛利率(%)', '净利润率(%)', '平均利润(万元)', '净利润(万元)' + str(calcu_end_year)]]
 
     data = pd.merge(gplb, current_price, left_index=True, right_index=True)
+
+    # 市净率 = 价格 / 每股净资产
+    data['市净率'] = data['价格'] / data['每股净资'].replace(0, float('nan'))
     # 因为这里的平均利润单位是万元，而总股本单位是亿，价格单位是元
     data['平均市盈率'] = data['总股本'] * data['价格'] * 10000 / data['平均利润(万元)']
+    # 市盈率 = 当前市值 / 最新报告期净利润（等价于 当前价 / 每股收益；亏损记为空）
+    data['市盈率'] = data['总股本'] * data['价格'] * 10000 / data['净利润(万元)' + str(calcu_end_year)].replace(0, float('nan'))
+    data.loc[data['净利润(万元)' + str(calcu_end_year)] <= 1, '市盈率'] = float('nan')
     print('\n%s:' % today)
     print()
     print('%d个公司' % data.shape[0])
