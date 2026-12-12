@@ -138,10 +138,12 @@ def filter_stock_by_cwbb(year):
     # 市盈率 = 当前市值 / 最新报告期净利润（等价于 当前价 / 每股收益；亏损记为空）
     gplb['市盈率'] = gplb['总股本'] * gplb['价格'] * 10000 / gplb['净利润(万元)' + str(year)].replace(0, float('nan'))
     gplb.loc[gplb['净利润(万元)' + str(year)] <= 1, '市盈率'] = float('nan')
-    gplb = gplb[gplb['平均市盈率'] > 0]
-    gplb = gplb[gplb['平均股息率'] > 0]
-
     gplb['平均利润率'] = gplb['平均利润(万元)'] / (gplb['营业总成本(万元)' + str(year)] + gplb['营业总成本(万元)' + str(year - 1)] + gplb['营业总成本(万元)' + str(year - 2)] +gplb['营业总成本(万元)' + str(year - 3)]) * 4 * 100
+
+    # 依次记录各过滤条件（名称、保留条件掩码），用于输出被排除股票
+    filters = []
+    filters.append(('平均市盈率大于0', gplb['平均市盈率'] > 0))
+    filters.append(('平均股息率大于0', gplb['平均股息率'] > 0))
 
     #pianyi_func(gplb, year)
 
@@ -159,23 +161,38 @@ def filter_stock_by_cwbb(year):
         #gplb = gplb[abs(gplb['营业外支出(万元)' + str(i)]) / abs(gplb['营业总成本(万元)' + str(i)]) < 0.4]
 
         #gplb = gplb[gplb['费用总和(万元)' + str(i)] / (gplb['营业总收入(万元)' + str(i)] - gplb['营业总成本(万元)' + str(i)]) < 1.1]
-        gplb = gplb[gplb['经营活动产生的现金流量净额(万元)' + str(i)] > 5000]
-        gplb = gplb[gplb['净利润(万元)' + str(i)] > 5000]
+        filters.append(('经营活动产生的现金流量净额%s大于5000' % i, gplb['经营活动产生的现金流量净额(万元)' + str(i)] > 5000))
+        filters.append(('净利润%s大于5000' % i, gplb['净利润(万元)' + str(i)] > 5000))
 
         #gplb = gplb[gplb['净利润增长率(%)'+ str(i)] > 0]
         #gplb = gplb[gplb['经营活动产生的现金流量净额(万元)' + str(i)] / abs(gplb['投资活动产生的现金流量净额(万元)' + str(i)]) > 0.4]
 
-    gplb = gplb[gplb['现金及现金等价物的净增加额(万元)' + str(year)] + gplb['现金及现金等价物的净增加额(万元)' + str(year - 1)]
-                + gplb['现金及现金等价物的净增加额(万元)' + str(year - 2)] + gplb['现金及现金等价物的净增加额(万元)' + str(year - 3)]> 0]
+    filters.append(('近四年现金及现金等价物净增加额大于0', gplb['现金及现金等价物的净增加额(万元)' + str(year)] + gplb['现金及现金等价物的净增加额(万元)' + str(year - 1)]
+                + gplb['现金及现金等价物的净增加额(万元)' + str(year - 2)] + gplb['现金及现金等价物的净增加额(万元)' + str(year - 3)] > 0))
 
-    gplb = gplb[gplb['应收款(万元)' + str(year)] / gplb['资产总计(万元)' + str(year)] < 0.2]
-    gplb = gplb[gplb['货币资金(万元)' + str(year)] + (gplb['流动资产合计(万元)' + str(year)] - gplb['货币资金(万元)' + str(year)]) / 1.5 > gplb['负债合计(万元)' + str(year)] * 0.9]
+    filters.append(('应收款占总资产比例小于0.2', gplb['应收款(万元)' + str(year)] / gplb['资产总计(万元)' + str(year)] < 0.2))
+    filters.append(('偿债能力充足', gplb['货币资金(万元)' + str(year)] + (gplb['流动资产合计(万元)' + str(year)] - gplb['货币资金(万元)' + str(year)]) / 1.5 > gplb['负债合计(万元)' + str(year)] * 0.9))
 
-    gplb = gplb[gplb['净利润增长率(%)'+ str(year)] + gplb['净利润增长率(%)'+ str(year - 1)] + gplb['净利润增长率(%)'+ str(year - 2)] > 20]
-    gplb = gplb[(gplb['经营活动产生的现金流量净额(万元)' + str(year)] + gplb['经营活动产生的现金流量净额(万元)' + str(year - 1)] + gplb['经营活动产生的现金流量净额(万元)' + str(year - 2)] + gplb['经营活动产生的现金流量净额(万元)' + str(year - 3)]) / (gplb['净利润(万元)' + str(year)] + gplb['净利润(万元)' + str(year - 1)] + gplb['净利润(万元)' + str(year - 2)] + gplb['净利润(万元)' + str(year - 3)]) > 1]
-    gplb = gplb[gplb['毛利率(%)' + str(year)] + gplb['毛利率(%)' + str(year - 1)] + gplb['毛利率(%)' + str(year - 2)] + gplb['毛利率(%)' + str(year - 3)] > 50]
-    gplb = gplb[gplb['平均利润率'] > 22]
+    filters.append(('近三年净利润增长率之和大于20', gplb['净利润增长率(%)'+ str(year)] + gplb['净利润增长率(%)'+ str(year - 1)] + gplb['净利润增长率(%)'+ str(year - 2)] > 20))
+    filters.append(('近四年经营现金流与净利润之比大于1', (gplb['经营活动产生的现金流量净额(万元)' + str(year)] + gplb['经营活动产生的现金流量净额(万元)' + str(year - 1)] + gplb['经营活动产生的现金流量净额(万元)' + str(year - 2)] + gplb['经营活动产生的现金流量净额(万元)' + str(year - 3)]) / (gplb['净利润(万元)' + str(year)] + gplb['净利润(万元)' + str(year - 1)] + gplb['净利润(万元)' + str(year - 2)] + gplb['净利润(万元)' + str(year - 3)]) > 1))
+    filters.append(('近四年毛利率之和大于50', gplb['毛利率(%)' + str(year)] + gplb['毛利率(%)' + str(year - 1)] + gplb['毛利率(%)' + str(year - 2)] + gplb['毛利率(%)' + str(year - 3)] > 50))
+    filters.append(('平均利润率大于22', gplb['平均利润率'] > 22))
 
+
+    # 记录被排除的股票及对应的过滤项目
+    excluded_records = []
+    for rule_name, keep in filters:
+        for code, name in gplb.loc[~keep, '名字'].items():
+            excluded_records.append({'股票代码': code, '股票名字': name, '被排除的项目': rule_name})
+    excluded_df = pd.DataFrame(excluded_records)
+    if not excluded_df.empty:
+        excluded_df.to_csv(os.path.join(out_folder, '%s%s被排除股票%s.csv' % (calcu_end_year, month_day, today)), index=False, encoding='utf-8')
+
+    # 依次应用所有过滤条件（取各条件交集的股票）
+    keep_all = pd.Series(True, index=gplb.index)
+    for _, keep in filters:
+        keep_all = keep_all & keep
+    gplb = gplb[keep_all]
 
     file = os.path.join(out_folder, '%s%s财务报表评分后的公司%s.csv' % (calcu_end_year, month_day, today))
     gplb.to_csv(file, encoding='utf-8')
